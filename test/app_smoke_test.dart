@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nimora/data/catalog_repository.dart';
 import 'package:nimora/main.dart';
 import 'package:nimora/services/auth_service.dart';
+import 'package:nimora/services/official_video_service.dart';
 import 'package:nimora/services/subscription_service.dart';
 import 'package:provider/provider.dart';
 
@@ -16,6 +17,7 @@ void main() {
     await t.pumpWidget(MultiProvider(
       providers: [
         Provider<CatalogRepository>(create: (_) => DemoCatalogRepository()),
+        Provider<OfficialVideoService>(create: (_) => OfficialVideoService()),
         ChangeNotifierProvider(create: (_) => AuthService(firebaseReady: false)),
         ChangeNotifierProvider(create: (_) => SubscriptionService()),
       ],
@@ -26,6 +28,6 @@ void main() {
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Beranda'), findsOneWidget);
-    expect(find.text('Sedang Tayang'), findsOneWidget);
+    expect(find.text('Baru Tayang'), findsOneWidget);
   });
 }

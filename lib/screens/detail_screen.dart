@@ -5,10 +5,12 @@ import 'package:provider/provider.dart';
 import '../data/catalog_repository.dart';
 import '../models/anime.dart';
 import '../services/ad_service.dart';
+import '../services/official_video_service.dart';
 import '../services/subscription_service.dart';
 import '../widgets/banner_ad_widget.dart';
+import '../widgets/time_text.dart';
 import 'player_screen.dart';
-import 'trailer_screen.dart';
+import 'youtube_watch_screen.dart';
 
 class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key, required this.animeId});
@@ -24,10 +26,29 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void initState() {
     super.initState();
-    _future = context.read<CatalogRepository>().detail(widget.animeId);
+    _future = _load();
+  }
+
+  /// Detail AniList + episode resmi dari YouTube.
+  Future<Anime> _load() async {
+    final repo = context.read<CatalogRepository>();
+    final videos = context.read<OfficialVideoService>();
+    final anime = await repo.detail(widget.animeId);
+    try {
+      return await videos.attachEpisodes(anime);
+    } catch (_) {
+      return anime;
+    }
   }
 
   void _play(Anime anime, int index) {
+    final ep = anime.episodes[index];
+    if (!ep.isPlayable) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Episode ${ep.number} belum tersedia dari sumber resmi.'),
+      ));
+      return;
+    }
     final premium = context.read<SubscriptionService>().isPremium;
     AdService.showInterstitial(
       isPremium: premium,
@@ -36,7 +57,13 @@ class _DetailScreenState extends State<DetailScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => PlayerScreen(anime: anime, index: index),
+            builder: (_) => ep.youtubeId != null
+                ? YoutubeWatchScreen(
+                    youtubeId: ep.youtubeId!,
+                    title: '${anime.title} • Eps ${ep.number}',
+                    source: ep.sourceName,
+                  )
+                : PlayerScreen(anime: anime, index: index),
           ),
         );
       },
@@ -57,6 +84,7 @@ class _DetailScreenState extends State<DetailScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           final a = snap.data!;
+          final playable = a.episodes.where((e) => e.isPlayable).toList();
           return CustomScrollView(
             slivers: [
               SliverAppBar(
@@ -130,15 +158,15 @@ class _DetailScreenState extends State<DetailScreen> {
                       const SizedBox(height: 14),
                       Row(
                         children: [
-                          if (a.episodes.isNotEmpty)
+                          if (playable.isNotEmpty)
                             Expanded(
                               child: FilledButton.icon(
-                                onPressed: () => _play(a, 0),
+                                onPressed: () => _play(a, a.episodes.indexOf(playable.last)),
                                 icon: const Icon(Icons.play_arrow),
-                                label: const Text('Episode 1'),
+                                label: Text('Tonton Eps ${playable.last.number}'),
                               ),
                             ),
-                          if (a.episodes.isNotEmpty && a.trailerYoutubeId != null)
+                          if (playable.isNotEmpty && a.trailerYoutubeId != null)
                             const SizedBox(width: 10),
                           if (a.trailerYoutubeId != null)
                             Expanded(
@@ -146,8 +174,9 @@ class _DetailScreenState extends State<DetailScreen> {
                                 onPressed: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) => TrailerScreen(
-                                        youtubeId: a.trailerYoutubeId!, title: a.title),
+                                    builder: (_) => YoutubeWatchScreen(
+                                        youtubeId: a.trailerYoutubeId!,
+                                        title: 'Trailer • ${a.title}'),
                                   ),
                                 ),
                                 icon: const Icon(Icons.smart_display),
@@ -155,6 +184,25 @@ class _DetailScreenState extends State<DetailScreen> {
                               ),
                             ),
                         ],
+                      ),
+                      if (a.nextAiringAt != null) ...[
+                        const SizedBox(height: 12),
+                        Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.schedule, color: Colors.amber),
+                            title: Text('Episode ${a.nextEpisode} tayang ${untilText(a.nextAiringAt!)}'),
+                            subtitle: Text(
+                                '${dayName(a.nextAiringAt!)}, ${dateText(a.nextAiringAt!)} • ${clockText(a.nextAiringAt!)} (waktu lokal)'),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Text(
+                        playable.isEmpty
+                            ? 'Belum ada episode dari sumber resmi untuk judul ini. '
+                                'Tonton trailernya, atau tunggu unggahan channel resmi.'
+                            : '${playable.length} episode bisa ditonton gratis dari channel resmi.',
+                        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                       ),
                       const SizedBox(height: 14),
                       Text('Sinopsis', style: Theme.of(context).textTheme.titleMedium),
@@ -182,8 +230,14 @@ class _DetailScreenState extends State<DetailScreen> {
                               imageUrl: ep.thumbnail!, width: 96, height: 54, fit: BoxFit.cover),
                     ),
                     title: Text(ep.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    subtitle: Text('Episode ${ep.number}'),
-                    trailing: const Icon(Icons.play_circle_outline),
+                    subtitle: Text([
+                      if (ep.airedAt != null) 'Tayang ${dateText(ep.airedAt!)}',
+                      ep.isPlayable ? (ep.sourceName ?? 'Server video') : 'Belum tersedia',
+                    ].join(' • ')),
+                    trailing: Icon(
+                      ep.isPlayable ? Icons.play_circle_fill : Icons.lock_clock,
+                      color: ep.isPlayable ? cs.primary : cs.onSurfaceVariant,
+                    ),
                   );
                 },
               ),

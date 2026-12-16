@@ -10,16 +10,17 @@ import 'catalog_repository.dart';
 /// API publik AniList (https://anilist.co). Anime = asal Jepang,
 /// Donghua = asal China.
 ///
-/// AniList TIDAK menyediakan video episode. Video episode diambil dari
-/// [AppConfig.episodeVideoUrlTemplate] (server video berlisensi milik Anda);
-/// selama belum diisi, setiap episode memutar [AppConfig.sampleVideoUrl].
+/// AniList TIDAK menyediakan video. Video episode berasal dari channel
+/// YouTube resmi (OfficialVideoService) atau server Anda sendiri
+/// ([AppConfig.episodeVideoUrlTemplate]). Jadwal tayang bersifat real-time.
 class AniListCatalogRepository implements CatalogRepository {
   static const _endpoint = 'https://graphql.anilist.co';
-  final _cache = <String, Object>{};
+  final _cache = <String, (DateTime, Map<String, dynamic>)>{};
 
   static const _fields = '''
     id
-    title { romaji english }
+    title { romaji english native }
+    synonyms
     description(asHtml: false)
     coverImage { extraLarge large }
     bannerImage
@@ -31,13 +32,15 @@ class AniListCatalogRepository implements CatalogRepository {
     episodes
     countryOfOrigin
     trailer { id site }
-    nextAiringEpisode { episode }
+    nextAiringEpisode { episode airingAt }
   ''';
 
-  Future<Map<String, dynamic>> _query(String query, Map<String, dynamic> vars) async {
+  Future<Map<String, dynamic>> _query(String query, Map<String, dynamic> vars,
+      {Duration ttl = const Duration(minutes: 15)}) async {
     final key = '$query${jsonEncode(vars)}';
     final hit = _cache[key];
-    if (hit != null) return hit as Map<String, dynamic>;
+    // Cache singkat agar data tetap real-time tapi hemat kuota AniList.
+    if (hit != null && DateTime.now().difference(hit.$1) < ttl) return hit.$2;
     final res = await http
         .post(
           Uri.parse(_endpoint),
@@ -53,7 +56,7 @@ class AniListCatalogRepository implements CatalogRepository {
     }
     final data = (jsonDecode(res.body) as Map<String, dynamic>)['data']
         as Map<String, dynamic>;
-    _cache[key] = data;
+    _cache[key] = (DateTime.now(), data);
     return data;
   }
 
@@ -110,14 +113,81 @@ class AniListCatalogRepository implements CatalogRepository {
 
   @override
   Future<Anime> detail(String id) async {
-    final q = r'query ($id: Int) { Media(id: $id) { FIELDS streamingEpisodes { title thumbnail } } }'
+    final q = r'''query ($id: Int) {
+        Media(id: $id) { FIELDS streamingEpisodes { title thumbnail } }
+        Page(perPage: 50) {
+          airingSchedules(mediaId: $id, notYetAired: false, sort: EPISODE_DESC) {
+            episode airingAt
+          }
+        }
+      }'''
         .replaceFirst('FIELDS', _fields);
-    final data = await _query(q, {'id': int.parse(id)});
+    final data = await _query(q, {'id': int.parse(id)}, ttl: const Duration(minutes: 5));
     final m = data['Media'] as Map<String, dynamic>;
     final anime = _toAnime(m);
     if (anime == null) throw Exception('Judul tidak ditemukan');
-    return _withEpisodes(anime, m);
+    final aired = <int, DateTime>{
+      for (final a in ((data['Page'] as Map)['airingSchedules'] as List))
+        (a['episode'] as num).toInt(): _time(a['airingAt']),
+    };
+    return _withEpisodes(anime, m, aired);
   }
+
+  @override
+  Future<List<AiringItem>> recentlyAired() => _schedule(
+        from: DateTime.now().subtract(const Duration(hours: 48)),
+        to: DateTime.now(),
+        newestFirst: true,
+      );
+
+  @override
+  Future<List<AiringItem>> upcoming() => _schedule(
+        from: DateTime.now(),
+        to: DateTime.now().add(const Duration(days: 7)),
+        newestFirst: false,
+      );
+
+  Future<List<AiringItem>> _schedule({
+    required DateTime from,
+    required DateTime to,
+    required bool newestFirst,
+  }) async {
+    final q = r'''query ($from: Int, $to: Int, $sort: [AiringSort], $page: Int) {
+        Page(page: $page, perPage: 50) {
+          pageInfo { hasNextPage }
+          airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: $sort) {
+            episode airingAt media { FIELDS isAdult }
+          }
+        }
+      }'''
+        .replaceFirst('FIELDS', _fields);
+    final items = <AiringItem>[];
+    for (var page = 1; page <= 4; page++) {
+      final data = await _query(q, {
+        'from': from.millisecondsSinceEpoch ~/ 1000,
+        'to': to.millisecondsSinceEpoch ~/ 1000,
+        'sort': [newestFirst ? 'TIME_DESC' : 'TIME'],
+        'page': page,
+      }, ttl: const Duration(minutes: 5));
+      final p = data['Page'] as Map<String, dynamic>;
+      for (final a in p['airingSchedules'] as List) {
+        final media = a['media'] as Map<String, dynamic>?;
+        if (media == null || media['isAdult'] == true) continue;
+        final anime = _toAnime(media);
+        if (anime == null) continue;
+        items.add(AiringItem(
+          anime: anime,
+          episode: (a['episode'] as num).toInt(),
+          airingAt: _time(a['airingAt']),
+        ));
+      }
+      if (p['pageInfo']['hasNextPage'] != true) break;
+    }
+    return items;
+  }
+
+  static DateTime _time(Object? unix) =>
+      DateTime.fromMillisecondsSinceEpoch((unix as num).toInt() * 1000);
 
   Anime? _toAnime(Map<String, dynamic> m) {
     final country = m['countryOfOrigin'];
@@ -146,10 +216,18 @@ class AniListCatalogRepository implements CatalogRepository {
       },
       trailerYoutubeId: trailer?['site'] == 'youtube' ? trailer!['id'] as String : null,
       episodeCount: aired,
+      altTitles: {
+        m['title']['romaji'],
+        m['title']['english'],
+        m['title']['native'],
+        ...(m['synonyms'] as List? ?? const []),
+      }.whereType<String>().where((t) => t != title).toList(),
+      nextEpisode: next == null ? null : (next['episode'] as num).toInt(),
+      nextAiringAt: next == null ? null : _time(next['airingAt']),
     );
   }
 
-  Anime _withEpisodes(Anime a, Map<String, dynamic> m) {
+  Anime _withEpisodes(Anime a, Map<String, dynamic> m, Map<int, DateTime> aired) {
     // Thumbnail episode resmi dari AniList (jika tersedia), dipetakan per nomor.
     final thumbs = <int, String>{};
     final names = <int, String>{};
@@ -172,27 +250,13 @@ class AniListCatalogRepository implements CatalogRepository {
         id: '${a.id}-$n',
         number: n,
         title: names[n] == null ? 'Episode $n' : 'Episode $n – ${names[n]}',
-        videoUrl: tpl.isEmpty
-            ? AppConfig.sampleVideoUrl
-            : tpl.replaceAll('{id}', a.id).replaceAll('{ep}', '$n'),
+        // Tanpa server video sendiri, video diisi dari channel resmi.
+        videoUrl: tpl.isEmpty ? null : tpl.replaceAll('{id}', a.id).replaceAll('{ep}', '$n'),
+        airedAt: aired[n],
         thumbnail: thumbs[n] ?? a.banner,
       );
     });
-    return Anime(
-      id: a.id,
-      title: a.title,
-      synopsis: a.synopsis,
-      poster: a.poster,
-      banner: a.banner,
-      type: a.type,
-      genres: a.genres,
-      rating: a.rating,
-      year: a.year,
-      status: a.status,
-      trailerYoutubeId: a.trailerYoutubeId,
-      episodeCount: a.episodeCount,
-      episodes: episodes,
-    );
+    return a.copyWith(episodes: episodes);
   }
 
   static String _clean(String html) => html

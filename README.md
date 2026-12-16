@@ -16,7 +16,9 @@ lib/
   config.dart                  <- SEMUA ID/URL yang perlu diganti ada di sini
   main.dart                    <- init Firebase, provider, tema, AuthGate
   models/anime.dart
-  data/catalog_repository.dart <- API backend + data demo
+  data/catalog_repository.dart <- API backend sendiri + data uji
+  data/anilist_repository.dart  <- katalog & jadwal real-time AniList
+  services/official_video_service.dart (episode dari channel YouTube resmi)
   services/auth_service.dart          (Google Sign-In)
   services/subscription_service.dart  (in-app subscription)
   services/ad_service.dart            (AdMob)
@@ -85,9 +87,34 @@ ID yang ada sekarang adalah **ID TEST resmi Google**. Sebelum rilis, ganti denga
 - `android/app/src/main/AndroidManifest.xml` (`com.google.android.gms.ads.APPLICATION_ID`)
 - `ios/Runner/Info.plist` (`GADApplicationIdentifier`, dan daftar `SKAdNetworkItems` lengkap dari dokumentasi AdMob)
 
+## 5a. Data real-time & episode resmi (tanpa data palsu)
+
+| Bagian aplikasi | Sumber | Perlu key? |
+|---|---|---|
+| Katalog, poster, sinopsis, rating | AniList API (publik) | Tidak |
+| **Baru Tayang** (48 jam terakhir), **Jadwal** 7 hari, hitung mundur episode berikutnya, tanggal tayang per episode | Jadwal tayang AniList (real-time) | Tidak |
+| **Episode Gratis: Anime/Donghua** di beranda | Feed RSS channel YouTube resmi | Tidak |
+| Episode lengkap per judul di halaman detail | YouTube Data API v3, disaring hanya dari channel resmi | **Ya** (gratis) |
+
+Channel resmi yang dipakai (diatur di `AppConfig.officialChannels`): Muse Indonesia, Muse ID Dub,
+Muse Asia, Ani-One Asia (anime), serta Tencent Video Animation dan YOUKU Animation (donghua).
+Video khusus member berbayar, preview, dan highlight otomatis disaring.
+
+**Cara mengisi API key YouTube (gratis):**
+1. Buka <https://console.cloud.google.com>, lalu buat project.
+2. Buka **APIs & Services → Library**, cari **YouTube Data API v3**, lalu klik **Enable**.
+3. Buka **Credentials → Create credentials → API key**. Batasi key ini ke YouTube Data API v3, dan sebaiknya juga ke package
+   name `com.nimora.nimora` beserta SHA-1-nya.
+4. Isi `AppConfig.youtubeApiKey` di `lib/config.dart`.
+
+Kuota gratisnya 10.000 unit per hari. Satu pencarian memakai 100 unit, dan hasilnya disimpan 6 jam per judul.
+Tanpa key, halaman detail hanya bisa mencocokkan episode dari 15 unggahan terbaru tiap channel. Channel Indonesia memakai
+judul berbahasa Indonesia, jadi tanpa key sebagian besar judul belum akan menemukan episodenya.
+Episode yang tidak ada di channel resmi ditandai **"Belum tersedia"**. Tidak ada lagi video contoh.
+
 ## 5. Sumber konten (backend katalog)
 
-Jika `AppConfig.catalogApiBaseUrl` kosong, aplikasi memakai **data demo**. Videonya adalah film open-source Blender (Big Buck Bunny, Sintel, dll.) agar aplikasi bisa langsung dicoba.
+Jika `AppConfig.catalogApiBaseUrl` kosong, aplikasi memakai katalog **AniList** (lihat 5a).
 Untuk konten sungguhan, isi URL backend Anda. Backend harus menyediakan endpoint berikut:
 
 | Endpoint | Hasil |

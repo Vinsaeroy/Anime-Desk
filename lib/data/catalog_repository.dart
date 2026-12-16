@@ -14,6 +14,12 @@ abstract class CatalogRepository {
   Future<List<Anime>> search(String query);
   Future<Anime> detail(String id);
 
+  /// Episode yang tayang 48 jam terakhir (real-time).
+  Future<List<AiringItem>> recentlyAired();
+
+  /// Jadwal tayang 7 hari ke depan.
+  Future<List<AiringItem>> upcoming();
+
   /// Backend sendiri jika diisi; jika tidak, katalog asli dari AniList.
   factory CatalogRepository.create() => AppConfig.catalogApiBaseUrl.isEmpty
       ? AniListCatalogRepository()
@@ -54,11 +60,15 @@ class ApiCatalogRepository implements CatalogRepository {
   @override
   Future<Anime> detail(String id) async =>
       Anime.fromJson(await _get('/anime/$id') as Map<String, dynamic>);
+  @override
+  Future<List<AiringItem>> recentlyAired() async => const [];
+  @override
+  Future<List<AiringItem>> upcoming() async => const [];
 }
 
 /// Data contoh offline (dipakai di unit test).
 class DemoCatalogRepository implements CatalogRepository {
-  static const _videos = [AppConfig.sampleVideoUrl];
+  static const _videos = ['https://contoh.invalid/demo.m3u8'];
 
   static String _img(String seed, int w, int h) =>
       'https://picsum.photos/seed/$seed/$w/$h';
@@ -135,4 +145,8 @@ class DemoCatalogRepository implements CatalogRepository {
 
   @override
   Future<Anime> detail(String id) => _delay(_all.firstWhere((a) => a.id == id));
+  @override
+  Future<List<AiringItem>> recentlyAired() async => const [];
+  @override
+  Future<List<AiringItem>> upcoming() async => const [];
 }

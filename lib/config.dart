@@ -1,3 +1,6 @@
+import 'models/anime.dart';
+import 'models/official_video.dart';
+
 /// Semua pengaturan yang perlu Anda ganti sebelum rilis ada di sini.
 class AppConfig {
   static const appName = 'Nimora';
@@ -11,8 +14,20 @@ class AppConfig {
   /// 'https://cdn.domainanda.com/{id}/{ep}/master.m3u8'
   static const episodeVideoUrlTemplate = '';
 
-  /// Video contoh yang diputar selama [episodeVideoUrlTemplate] kosong.
-  static const sampleVideoUrl = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
+  /// API key YouTube Data API v3 (gratis, Google Cloud Console). Jika diisi,
+  /// aplikasi mencari episode lengkap per judul di channel resmi di bawah.
+  /// Tanpa key, aplikasi tetap menampilkan unggahan terbaru channel resmi.
+  static const youtubeApiKey = '';
+
+  /// Channel YouTube RESMI pemegang lisensi (episode gratis & legal).
+  static const officialChannels = <OfficialChannel>[
+    OfficialChannel('UCxxnxya_32jcKj4yN1_kD7A', 'Muse Indonesia', AnimeType.anime),
+    OfficialChannel('UCp7MA1u3CgxnfRC8b20oiXw', 'Muse ID Dub', AnimeType.anime),
+    OfficialChannel('UCGbshtvS9t-8CW11W7TooQg', 'Muse Asia', AnimeType.anime),
+    OfficialChannel('UC0wNSTMWIL3qaorLx0jie6A', 'Ani-One Asia', AnimeType.anime),
+    OfficialChannel('UCdpiId0eJGnnIvfhpbJIM1w', 'Tencent Video Animation', AnimeType.donghua),
+    OfficialChannel('UCcYw1UUwxjIMYfvmdQrcyUA', 'YOUKU Animation', AnimeType.donghua),
+  ];
 
   /// Web client ID OAuth dari Firebase/Google Cloud (diperlukan Android
   /// untuk mendapatkan idToken). Contoh: 1234-abc.apps.googleusercontent.com

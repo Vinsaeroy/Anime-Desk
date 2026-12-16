@@ -14,6 +14,7 @@ import 'screens/login_screen.dart';
 import 'services/ad_service.dart';
 import 'services/auth_service.dart';
 import 'services/crash_reporter.dart';
+import 'services/official_video_service.dart';
 import 'services/subscription_service.dart';
 
 Future<void> main() async {
@@ -53,6 +54,7 @@ Future<void> _start() async {
     MultiProvider(
       providers: [
         Provider<CatalogRepository>(create: (_) => CatalogRepository.create()),
+        Provider<OfficialVideoService>(create: (_) => OfficialVideoService()),
         ChangeNotifierProvider(create: (_) => AuthService(firebaseReady: firebaseReady)),
         ChangeNotifierProvider.value(value: subs),
       ],

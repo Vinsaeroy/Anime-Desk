@@ -5,7 +5,11 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../data/catalog_repository.dart';
 import '../models/anime.dart';
+import '../services/official_video_service.dart';
 import '../services/subscription_service.dart';
+import '../models/official_video.dart';
+import '../widgets/realtime_sections.dart';
+import 'schedule_screen.dart';
 import '../widgets/anime_card.dart';
 import '../widgets/banner_ad_widget.dart';
 import 'detail_screen.dart';
@@ -21,6 +25,8 @@ class HomeTab extends StatefulWidget {
 class _HomeTabState extends State<HomeTab> {
   late CatalogRepository repo;
   late Future<List<Anime>> featured, latest, popularAnime, popularDonghua;
+  late Future<List<AiringItem>> recent;
+  late Future<List<OfficialVideo>> officialAnime, officialDonghua;
 
   @override
   void initState() {
@@ -34,6 +40,10 @@ class _HomeTabState extends State<HomeTab> {
     latest = repo.latest();
     popularAnime = repo.popular(type: AnimeType.anime);
     popularDonghua = repo.popular(type: AnimeType.donghua);
+    recent = repo.recentlyAired();
+    final videos = context.read<OfficialVideoService>();
+    officialAnime = videos.latestEpisodes(type: AnimeType.anime);
+    officialDonghua = videos.latestEpisodes(type: AnimeType.donghua);
   }
 
   @override
@@ -44,6 +54,12 @@ class _HomeTabState extends State<HomeTab> {
         title: const Text(AppConfig.appName,
             style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          IconButton(
+            tooltip: 'Jadwal tayang',
+            icon: const Icon(Icons.calendar_month),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const ScheduleScreen())),
+          ),
           if (!premium)
             TextButton.icon(
               onPressed: () => Navigator.push(context,
@@ -62,6 +78,11 @@ class _HomeTabState extends State<HomeTab> {
           children: [
             _FeaturedCarousel(future: featured),
             const Center(child: BannerAdWidget()),
+            RecentlyAiredSection(future: recent),
+            OfficialUploadsSection(
+                title: 'Episode Gratis: Anime', future: officialAnime),
+            OfficialUploadsSection(
+                title: 'Episode Gratis: Donghua', future: officialDonghua),
             AnimeSection(title: 'Sedang Tayang', future: latest),
             AnimeSection(title: 'Anime Populer', future: popularAnime),
             AnimeSection(title: 'Donghua Populer', future: popularDonghua),

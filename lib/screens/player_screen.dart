@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
-import '../config.dart';
 import '../models/anime.dart';
 import '../services/ad_service.dart';
 import '../services/subscription_service.dart';
@@ -41,7 +40,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _chewie = null;
       _error = null;
     });
-    final v = VideoPlayerController.networkUrl(Uri.parse(_ep.videoUrl));
+    final url = _ep.videoUrl;
+    if (url == null) {
+      setState(() => _error = 'Episode ${_ep.number} belum tersedia dari server video.');
+      return;
+    }
+    final v = VideoPlayerController.networkUrl(Uri.parse(url));
     _video = v;
     try {
       await v.initialize();
@@ -101,19 +105,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       : Chewie(controller: _chewie!),
             ),
           ),
-          if (AppConfig.episodeVideoUrlTemplate.isEmpty &&
-              AppConfig.catalogApiBaseUrl.isEmpty)
-            Container(
-              width: double.infinity,
-              color: Colors.orange.withValues(alpha: 0.15),
-              padding: const EdgeInsets.all(10),
-              child: const Text(
-                'Ini VIDEO CONTOH, bukan episode asli. Episode asli diputar '
-                'setelah server video berlisensi Anda disambungkan '
-                '(AppConfig.episodeVideoUrlTemplate).',
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Row(
