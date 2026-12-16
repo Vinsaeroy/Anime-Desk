@@ -1,0 +1,31 @@
+# Android keystore (DO NOT COMMIT)
+android/app/keystore.jks
+android/key.properties
+
+# iOS certificates
+ios/certificates/
+ios/*.mobileprovision
+ios/*.p8
+
+# Build artifacts
+build/
+.gradle/
+.dart_tool/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Firebase (configure locally)
+lib/firebase_options.dart.local
+
+# Sensitive config
+.env
+.env.local
