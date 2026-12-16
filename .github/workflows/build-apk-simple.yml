@@ -9,22 +9,15 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: cirrusci/flutter:latest
     timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Install Flutter (3.27.3)
-        run: |
-          git clone https://github.com/flutter/flutter.git --depth 1 -b 3.27.3 ~/flutter
-          echo "$HOME/flutter/bin" >> $GITHUB_PATH
-          flutter --version
+      - name: Flutter version
+        run: flutter --version
 
       - name: Get dependencies
         run: flutter pub get
