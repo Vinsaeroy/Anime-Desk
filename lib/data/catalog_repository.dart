@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../config.dart';
 import '../models/anime.dart';
 import 'anilist_repository.dart';
+import 'animekai_repository.dart';
 
 /// Sumber data katalog. Ganti implementasinya ke backend Anda sendiri.
 abstract class CatalogRepository {
@@ -15,9 +16,18 @@ abstract class CatalogRepository {
   Future<Anime> detail(String id);
 
   /// Backend sendiri jika diisi; jika tidak, katalog asli dari AniList.
-  factory CatalogRepository.create() => AppConfig.catalogApiBaseUrl.isEmpty
-      ? AniListCatalogRepository()
-      : ApiCatalogRepository(AppConfig.catalogApiBaseUrl);
+  /// Khusus AnimeKAI: set catalogApiBaseUrl ke URL AnimeKAI API
+  /// (contoh: http://localhost:5000)
+  factory CatalogRepository.create() {
+    if (AppConfig.catalogApiBaseUrl.isEmpty) {
+      return AniListCatalogRepository();
+    } else if (AppConfig.catalogApiBaseUrl.contains('animekai') ||
+        AppConfig.catalogApiBaseUrl.contains('localhost:5000')) {
+      return AnimeKaiRepository(baseUrl: AppConfig.catalogApiBaseUrl);
+    } else {
+      return ApiCatalogRepository(AppConfig.catalogApiBaseUrl);
+    }
+  }
 }
 
 /// Mengambil data dari REST API milik Anda. Format: lihat README.md.
