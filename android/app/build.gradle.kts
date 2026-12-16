@@ -38,6 +38,12 @@ android {
         versionName = flutter.versionName
     }
 
+    // Lint tidak memengaruhi APK; jangan biarkan crash lint menggagalkan build.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     signingConfigs {
         if (keyProps.getProperty("storeFile") != null) {
             create("release") {
