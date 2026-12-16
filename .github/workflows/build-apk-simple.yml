@@ -1,4 +1,4 @@
-name: Build Android APK (Simple)
+name: Build Android APK
 
 on:
   push:
@@ -20,10 +20,11 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 'stable'
+      - name: Install Flutter (3.27.3)
+        run: |
+          git clone https://github.com/flutter/flutter.git --depth 1 -b 3.27.3 ~/flutter
+          echo "$HOME/flutter/bin" >> $GITHUB_PATH
+          flutter --version
 
       - name: Get dependencies
         run: flutter pub get
@@ -40,3 +41,6 @@ jobs:
 
       - name: Check output
         run: ls -lh build/app/outputs/flutter-apk/
+
+      - name: Success
+        run: echo "✅ APK build success!"
