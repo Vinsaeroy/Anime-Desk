@@ -50,3 +50,12 @@ app.*.map.json
 # APK hasil build
 /apk/
 *.apk
+
+# Kunci signing (JANGAN di-commit)
+android/app/keystore.jks
+android/key.properties
+*.jks
+*.keystore
+ios/certificates/
+ios/*.mobileprovision
+ios/*.p8

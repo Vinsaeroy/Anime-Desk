@@ -122,3 +122,18 @@ Untuk konten sungguhan, isi URL backend Anda. Backend harus menyediakan endpoint
 - Ganti nama/ikon aplikasi (`flutter_launcher_icons`), lalu `applicationId` / bundle ID (`com.nimora.nimora`) ke milik Anda
 - Siapkan signing key rilis Android (`android/key.properties`)
 - Siapkan Kebijakan Privasi (wajib untuk login Google, iklan, dan langganan)
+
+## 7. Build otomatis di GitHub Actions
+
+| Workflow | Kapan jalan | Hasil |
+|---|---|---|
+| `build-android.yml` | push ke `main`, pull request, tag `v*`, atau manual | Analyze, test, lalu APK di tab **Actions → run → Artifacts** (`anime-desk-apk`) |
+| `build-ios.yml` | manual, atau push ke `main` yang mengubah kode | Bukti kompilasi iOS tanpa signing (`Runner-unsigned.zip`) |
+
+- Flutter memakai `channel: stable` (versi terbaru). **Jangan** mengunci ke versi lama:
+  `pubspec.lock` butuh Dart ≥ 3.8, dan kodenya memakai sintaks Dart 3.7+.
+- Jangan menghapus `pubspec.lock`. File ini yang membuat versi paket di CI sama persis dengan versi lokal.
+- **APK bertanda tangan rilis (opsional):** buat keystore dengan `scripts/generate-keystore.sh`, lalu isi
+  Secrets repo (Settings → Secrets and variables → Actions): `KEYSTORE_BASE64` (`base64 -w0 keystore.jks`),
+  `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Tanpa Secrets, APK ditandatangani dengan kunci debug.
+- Rilis: `git tag v1.1.0 && git push origin v1.1.0`. APK otomatis dilampirkan ke GitHub Release.
