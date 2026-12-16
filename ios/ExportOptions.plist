@@ -1,0 +1,60 @@
+<!-- iOS Export Options Template -->
+<!-- Copy this to ios/ExportOptions.plist and configure with your team ID -->
+<!-- Used by: flutter build ipa --export-options-template -->
+
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Signing options -->
+	<key>signingStyle</key>
+	<string>automatic</string>
+	
+	<!-- Team ID (required) -->
+	<key>teamID</key>
+	<string>YOUR_TEAM_ID</string>
+	
+	<!-- Export method: app-store, ad-hoc, enterprise, development -->
+	<key>method</key>
+	<string>app-store</string>
+	
+	<!-- Bundle display name override (optional) -->
+	<key>bundleDisplayName</key>
+	<string>Nimora</string>
+	
+	<!-- iCloud container environment (optional) -->
+	<key>iCloudContainerEnvironment</key>
+	<string>Production</string>
+	
+	<!-- Use app store signing -->
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>com.yourcompany.nimora</key>
+		<string>Nimora App Store</string>
+	</dict>
+	
+	<!-- Signing certificate (automatic) -->
+	<key>signingCertificate</key>
+	<string>Apple Distribution</string>
+	
+	<!-- Destination: generic/platform -->
+	<key>destination</key>
+	<string>generic/platform</string>
+	
+	<!-- Strip Swift symbols -->
+	<key>stripSwiftSymbols</key>
+	<true/>
+	
+	<!-- Thinning (all, arm64, armv7) -->
+	<key>thinning</key>
+	<string>&lt;none&gt;</string>
+	
+	<!-- Upload symbols to App Store Connect -->
+	<key>uploadSymbols</key>
+	<true/>
+	
+	<!-- Include bitcode (required for iOS App Store) -->
+	<key>embedOnDemandResourcesAssetPacksInBundle</key>
+	<false/>
+</dict>
+</plist>
